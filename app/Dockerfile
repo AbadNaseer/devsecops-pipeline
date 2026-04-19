@@ -5,7 +5,7 @@
 # FROM to `image:tag@sha256:...` form. See .github/dependabot.yml.
 
 # ---- builder: install deps, compile TypeScript --------------------------------
-FROM node:20.15.1-bookworm-slim AS builder
+FROM node:25.9.0-bookworm-slim AS builder
 WORKDIR /build
 
 # Use BuildKit cache for npm store; fall back gracefully if not available.
