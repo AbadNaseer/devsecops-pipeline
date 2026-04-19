@@ -1,0 +1,51 @@
+version: 2
+
+# Dependabot watches every dependency manifest we ship. Grouped updates keep
+# the PR count low; security alerts still fire immediately, ungrouped.
+
+updates:
+  # Demo application: npm
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Karachi
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps)'
+      include: scope
+    groups:
+      dev-dependencies:
+        dependency-type: development
+      production-patch-minor:
+        dependency-type: production
+        update-types: [patch, minor]
+
+  # Application base image
+  - package-ecosystem: docker
+    directory: /app
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Karachi
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'chore(docker)'
+
+  # GitHub Actions workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Karachi
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(actions)'
+    groups:
+      actions-patch-minor:
+        update-types: [patch, minor]

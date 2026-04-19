@@ -1,0 +1,5 @@
+# Trivy ignore file. Only add CVEs here with a date, justification, and an owner.
+# Unreviewed entries will be removed in quarterly hygiene.
+
+# Format:
+#   CVE-ID  # YYYY-MM-DD  owner  justification

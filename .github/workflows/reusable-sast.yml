@@ -1,0 +1,48 @@
+name: reusable-sast
+
+# Semgrep static analysis. Findings uploaded to GitHub Code Scanning as SARIF.
+# Fails the job only on findings the repo has not already accepted.
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: Semgrep config. Default runs the security-audit + ci rule packs.
+        required: false
+        type: string
+        default: 'p/ci p/security-audit p/owasp-top-ten p/javascript p/typescript'
+      severity:
+        description: Minimum severity that fails the job (INFO|WARNING|ERROR).
+        required: false
+        type: string
+        default: ERROR
+
+permissions:
+  contents: read
+  security-events: write   # upload SARIF
+  pull-requests: read
+
+jobs:
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.79.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: semgrep scan
+        run: |
+          semgrep ci \
+            --config "${{ inputs.config }}" \
+            --sarif --output=semgrep.sarif \
+            --severity=${{ inputs.severity }}
+        env:
+          SEMGREP_RULES: ${{ inputs.config }}
+
+      - name: upload SARIF to Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

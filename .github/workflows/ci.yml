@@ -1,0 +1,124 @@
+name: ci
+
+# Main PR pipeline. Fans out to reusable security workflows in parallel,
+# runs app tests, and blocks merge on any failed gate.
+#
+# The individual scanners upload SARIF to GitHub Code Scanning, so all
+# findings are visible from the Security tab regardless of which job fired.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -----------------------------------------------------------------------
+  # Build + unit test the application. Fast; runs in parallel with scans.
+  # -----------------------------------------------------------------------
+  app:
+    name: app build + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  # -----------------------------------------------------------------------
+  # Security gates — each reusable workflow uploads its own SARIF.
+  # -----------------------------------------------------------------------
+  sast:
+    name: SAST (Semgrep)
+    uses: ./.github/workflows/reusable-sast.yml
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: read
+
+  sca:
+    name: SCA (Trivy fs)
+    uses: ./.github/workflows/reusable-sca.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  secrets:
+    name: secrets (Gitleaks)
+    uses: ./.github/workflows/reusable-secret-scan.yml
+    permissions:
+      contents: read
+
+  iac:
+    name: IaC (Checkov)
+    uses: ./.github/workflows/reusable-iac-scan.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  container:
+    name: container (hadolint + Trivy image)
+    uses: ./.github/workflows/reusable-container-scan.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  # -----------------------------------------------------------------------
+  # Policy-as-code gate. Runs OPA/Conftest against policies/.
+  # -----------------------------------------------------------------------
+  policy:
+    name: policy (Conftest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: instrumenta/conftest-action@master
+        with:
+          files: app/Dockerfile
+          policy: policies/
+
+      - name: workflow policy
+        uses: instrumenta/conftest-action@master
+        with:
+          files: .github/workflows/
+          policy: policies/
+
+  # -----------------------------------------------------------------------
+  # Aggregate gate. Branch protection requires this one check.
+  # -----------------------------------------------------------------------
+  required:
+    name: required gates
+    needs: [app, sast, sca, secrets, iac, container, policy]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: all gates must pass
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" || \
+                "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::One or more required gates failed."
+            exit 1
+          fi
+          echo "All required gates passed."

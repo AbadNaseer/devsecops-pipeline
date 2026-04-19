@@ -1,0 +1,85 @@
+name: security-deep-scan
+
+# Weekly deep security scan. Catches drift between the code at HEAD and the
+# evolving threat landscape:
+#   - CodeQL full analysis (heavier than PR-time Semgrep; looks at data flow)
+#   - OpenSSF Scorecard (supply-chain posture: branch protection, sigs, etc.)
+#   - Trivy re-scan of the latest published image (new CVEs keep showing up)
+
+on:
+  schedule:
+    # Monday 03:00 UTC — before the work week starts.
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  id-token: write
+  actions: read
+
+jobs:
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended,security-and-quality
+
+      - uses: github/codeql-action/autobuild@v3
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: codeql-${{ matrix.language }}
+
+  scorecard:
+    name: OpenSSF Scorecard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ossf/scorecard-action@v2.4.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: scorecard.sarif
+          category: scorecard
+
+  image-rescan:
+    name: rescan latest image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rescan ghcr image for new CVEs
+        uses: aquasecurity/trivy-action@0.24.0
+        continue-on-error: true    # missing image on fresh repos is fine
+        with:
+          image-ref: ghcr.io/${{ github.repository }}:latest
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-rescan.sarif
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: hashFiles('trivy-rescan.sarif') != ''
+        with:
+          sarif_file: trivy-rescan.sarif
+          category: trivy-rescan

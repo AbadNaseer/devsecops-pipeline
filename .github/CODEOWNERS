@@ -1,0 +1,9 @@
+# Global owner — everything requires review from @AbadNaseer unless overridden.
+*                           @AbadNaseer
+
+# Security-critical surface: require explicit review trail.
+/.github/workflows/         @AbadNaseer
+/.github/dependabot.yml     @AbadNaseer
+/policies/                  @AbadNaseer
+/SECURITY.md                @AbadNaseer
+/app/Dockerfile             @AbadNaseer

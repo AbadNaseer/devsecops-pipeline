@@ -1,0 +1,41 @@
+name: reusable-iac-scan
+
+# Checkov over Infrastructure-as-Code: Dockerfile, GitHub Actions workflows,
+# and any Terraform/Kubernetes manifests present. SARIF → Code Scanning.
+
+on:
+  workflow_call:
+    inputs:
+      frameworks:
+        description: Comma-separated list of Checkov frameworks.
+        required: false
+        type: string
+        default: 'dockerfile,github_actions,terraform,kubernetes'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  checkov:
+    name: checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: ${{ inputs.frameworks }}
+          output_format: sarif
+          output_file_path: checkov.sarif
+          soft_fail: false
+          skip_check: CKV_DOCKER_2   # healthchecks handled by orchestrator (k8s/ECS)
+
+      - name: upload SARIF to Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+          category: checkov

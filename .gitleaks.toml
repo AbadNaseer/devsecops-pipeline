@@ -1,0 +1,19 @@
+# Gitleaks v8 config. Inherits the built-in rule set; adds repo-specific allowlists.
+# See https://github.com/gitleaks/gitleaks#configuration
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Repo-wide allowlist for known false positives"
+paths = [
+  '''(.*?)\.lock$''',
+  '''(.*?)\.sarif$''',
+  '''^docs/.*\.md$''',
+  '''^\.gitleaks\.toml$''',
+]
+regexes = [
+  # Example tokens in documentation (clearly fake).
+  '''ghp_[A-Za-z0-9]{36}EXAMPLE''',
+  '''AKIAIOSFODNN7EXAMPLE''',
+]
