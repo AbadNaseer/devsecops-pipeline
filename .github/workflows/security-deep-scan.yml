@@ -51,7 +51,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ossf/scorecard-action@v2.4.0
+      - uses: ossf/scorecard-action@v2.4.3
         with:
           results_file: scorecard.sarif
           results_format: sarif
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: rescan ghcr image for new CVEs
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@0.35.0
         continue-on-error: true    # missing image on fresh repos is fine
         with:
           image-ref: ghcr.io/${{ github.repository }}:latest
